@@ -1,0 +1,21 @@
+{
+  // Template: each lab bundle ships this as .devcontainer/devcontainer.json.
+  // Opens the lab folder inside the course container. The model runs in Ollama on the
+  // student's own computer; the container reaches it through OLLAMA_HOST. Claude Code's
+  // settings (gateway keys) live on the gw-ai-app-sec-claude volume, never in the lab folder.
+  "name": "CSCI 4907/6907 lab",
+  "image": "ghcr.io/gw-ai-app-security/gw-ai-app-sec-lab:1.0",
+  "remoteUser": "vscode",
+  "mounts": [
+    "source=gw-ai-app-sec-claude,target=/home/vscode/.claude,type=volume"
+  ],
+  "containerEnv": {
+    "OLLAMA_HOST": "http://host.docker.internal:11434"
+  },
+  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.claude",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "ms-toolsai.jupyter", "anthropic.claude-code"]
+    }
+  }
+}

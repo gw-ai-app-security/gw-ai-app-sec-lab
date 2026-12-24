@@ -1,0 +1,33 @@
+# Python packages in the course image, for every lab. Edit this file, then regenerate
+# requirements.lock (see README). Heavy tools (garak, PyRIT, Presidio, NeMo Guardrails)
+# are added when their labs are designed and tested.
+
+# Notebooks
+jupyterlab
+ipykernel
+nbclient
+nbformat
+
+# Models: the local model through Ollama, Claude through the gateway
+ollama
+anthropic
+
+# Structured output and web apps (Lab 4 on)
+pydantic
+fastapi
+uvicorn[standard]
+httpx
+requests
+
+# Retrieval (vector store)
+chromadb
+
+# MCP (Lab 9)
+mcp
+
+# Logging and monitoring (Lab 7)
+opentelemetry-sdk
+opentelemetry-exporter-otlp
+
+# Tests
+pytest

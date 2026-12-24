@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Store your GW AI gateway settings for Claude Code, once, inside the lab container.
+#
+# Run it yourself in the container's terminal:   course-setup-claude
+#
+# The gateway needs two keys:
+#   - the course key, shared by everyone in the course (from the course email);
+#   - your student key, which is yours alone: never share it or put it in a lab file.
+#
+# Both go into Claude Code's own settings file ($CLAUDE_CONFIG_DIR/settings.json), which
+# lives on a Docker/Podman volume shared by all labs, not in your lab folder. Neither key
+# is printed. Run it again to change them.
+set -euo pipefail
+
+CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+SETTINGS="$CONFIG_DIR/settings.json"
+DEFAULT_URL="https://api.aigateway.it.gwu.edu"
+mkdir -p "$CONFIG_DIR"
+
+read -r -p "Gateway URL [$DEFAULT_URL]: " base_url
+base_url="${base_url:-$DEFAULT_URL}"
+read -r -s -p "Course key (shared; not shown as you type): " course_key; echo
+read -r -s -p "Your student key (yours only; not shown): " student_key; echo
+[[ -n "$course_key" && -n "$student_key" ]] || { echo "Both keys are required."; exit 1; }
+
+# Merge into any existing settings, so other settings are kept. The keys reach Python
+# through the environment, not the command line, so they don't show up in `ps`.
+umask 077
+BASE_URL="$base_url" COURSE_KEY="$course_key" STUDENT_KEY="$student_key" SETTINGS="$SETTINGS" \
+python3 - <<'PY'
+import json, os
+path = os.environ["SETTINGS"]
+try:
+    settings = json.load(open(path))
+except (FileNotFoundError, json.JSONDecodeError):
+    settings = {}
+env = settings.setdefault("env", {})
+env.pop("ANTHROPIC_AUTH_TOKEN", None)
+course, student = os.environ["COURSE_KEY"], os.environ["STUDENT_KEY"]
+env.update({
+    "ANTHROPIC_BASE_URL": os.environ["BASE_URL"],
+    "ANTHROPIC_API_KEY": course,
+    # One header per line.
+    "ANTHROPIC_CUSTOM_HEADERS": f"x-api-key: {course}\nx-student-key: {student}",
+    # The gateway's names for the three course models.
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5.5",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5.5",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-5.5",
+})
+with open(path, "w") as f:
+    json.dump(settings, f, indent=2)
+PY
+chmod 600 "$SETTINGS"
+unset course_key student_key
+
+echo "Saved to $SETTINGS (readable only by you)."
+echo "Check it works:  claude -p 'Reply with the single word OK' --model haiku"

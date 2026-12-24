@@ -1,0 +1,78 @@
+# Builds the image for Intel/AMD (linux/amd64) and Apple Silicon (linux/arm64).
+# - Pull requests and pushes to main: build and test only.
+# - A version tag (v1.0.0): build, test, and publish to ghcr.io with tags 1.0.0, 1.0, 1, latest.
+name: Build and publish image
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      # Test the Intel/AMD build before publishing anything.
+      - name: Build for testing (amd64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: test-image
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test
+        run: |
+          docker run --rm test-image python -c "import ollama, anthropic, pydantic, fastapi, chromadb, mcp, jupyterlab; print('python packages OK')"
+          docker run --rm test-image claude --version
+          docker run --rm test-image node --version
+          docker run --rm test-image promptfoo --version
+          docker run --rm test-image uv --version
+          docker run --rm test-image whoami | grep -x vscode
+          docker run --rm test-image course-check
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha,format=short
+
+      - name: Log in to ghcr.io
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build both platforms (and publish on a version tag)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

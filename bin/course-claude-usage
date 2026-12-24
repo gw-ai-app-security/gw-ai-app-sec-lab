@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Measure what one Claude Code task costs with each model, for planning the course.
+#
+#   course-claude-usage [lab-folder] [task-file]
+#
+# Copies the lab folder to a scratch directory, runs the same task there once per model
+# with `claude -p --output-format json`, and prints turns, tokens and cost. The lab folder
+# itself is not changed. Uses the gateway settings from course-setup-claude.
+#
+# Cost is Claude Code's estimate at Anthropic's list prices; the gateway may charge
+# differently. Tokens are the number to compare.
+set -euo pipefail
+
+LAB="${1:-.}"
+TASK_FILE="${2:-}"
+MODELS="${MODELS:-haiku sonnet opus}"
+OUT="${OUT:-/tmp/claude-usage-$(date +%Y%m%d-%H%M%S)}"
+mkdir -p "$OUT"
+
+if [[ -n "$TASK_FILE" ]]; then
+  TASK="$(cat "$TASK_FILE")"
+else
+  TASK="Read AGENTS.md. Then add a function word_count(path) to a new file wc.py that returns the number of words in a Markdown file, and run it on corpus/sample-unit.md."
+fi
+
+for model in $MODELS; do
+  work="$OUT/work-$model"
+  rm -rf "$work"; cp -r "$LAB" "$work"; rm -rf "$work/submission" "$work/results"
+  echo "== $model"
+  ( cd "$work" && claude -p "$TASK" --model "$model" --output-format json \
+      --permission-mode acceptEdits --allowedTools "Read,Edit,Write,Bash(python3:*)" \
+      > "$OUT/$model.json" 2> "$OUT/$model.err" ) || echo "   (claude exited with an error; see $OUT/$model.err)"
+done
+
+python3 - "$OUT" $MODELS <<'PY'
+import json, sys
+out, models = sys.argv[1], sys.argv[2:]
+print(f"\n{'model':8} {'turns':>5} {'input':>9} {'cache read':>11} {'cache write':>12} {'output':>8} {'est. $':>8} {'seconds':>8}")
+for m in models:
+    try:
+        r = json.load(open(f"{out}/{m}.json"))
+    except Exception as e:
+        print(f"{m:8} no result ({e.__class__.__name__})"); continue
+    u = r.get("usage", {})
+    print(f"{m:8} {r.get('num_turns', 0):>5} {u.get('input_tokens', 0):>9} "
+          f"{u.get('cache_read_input_tokens', 0):>11} {u.get('cache_creation_input_tokens', 0):>12} "
+          f"{u.get('output_tokens', 0):>8} {r.get('total_cost_usd', 0):>8.4f} {r.get('duration_ms', 0)/1000:>8.1f}")
+print(f"\nFull results: {out}")
+PY

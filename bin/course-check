@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Quick check of the lab container: Python packages, Ollama on your computer, Claude Code.
+# Prints no keys.
+echo "Python:      $(python3 --version 2>&1)"
+python3 -c "import ollama, pydantic, anthropic; print('Packages:    ollama, pydantic, anthropic OK')" 2>&1
+HOST="${OLLAMA_HOST:-http://host.docker.internal:11434}"
+echo "OLLAMA_HOST: $HOST"
+if v=$(curl -fsS --max-time 3 "$HOST/api/version" 2>/dev/null); then
+  echo "Ollama:      reachable on your computer, $v"
+  curl -fsS --max-time 3 "$HOST/api/tags" | python3 -c "import json,sys; print('Models:      ' + (', '.join(m['name'] for m in json.load(sys.stdin)['models']) or 'none'))"
+else
+  echo "Ollama:      NOT reachable. Is Ollama running on your computer?"
+fi
+echo "Claude Code: $(claude --version 2>/dev/null || echo 'not found')"
+s="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+if [[ -f "$s" ]]; then
+  python3 - "$s" <<'PY'
+import json, sys
+env = json.load(open(sys.argv[1])).get("env", {})
+headers = env.get("ANTHROPIC_CUSTOM_HEADERS", "")
+print("Gateway:     " + env.get("ANTHROPIC_BASE_URL", "no URL set"))
+print("Keys:        course key " + ("set" if env.get("ANTHROPIC_API_KEY") else "MISSING")
+      + ", student key " + ("set" if "x-student-key:" in headers else "MISSING: run course-setup-claude"))
+print("Models:      " + ", ".join(env.get(f"ANTHROPIC_DEFAULT_{m}_MODEL", "?") for m in ("HAIKU", "SONNET", "OPUS")))
+PY
+else
+  echo "Gateway:     not set up: run course-setup-claude"
+fi

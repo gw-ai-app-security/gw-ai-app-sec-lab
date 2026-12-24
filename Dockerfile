@@ -1,0 +1,52 @@
+# gw-ai-app-sec-lab: the lab container for CSCI 4907/6907 AI Applications Security (GW).
+#
+# Everything a lab needs except the model: Python, Jupyter, the lab packages, Node,
+# promptfoo and Claude Code. The model runs in Ollama on the student's own computer, so it
+# can use their GPU; the container reaches it through OLLAMA_HOST.
+#
+# Every version is pinned, so every student gets the same environment all term.
+# Build locally:  docker build -t gw-ai-app-sec-lab .
+
+# Microsoft's dev-container Python 3.12 image (Debian bookworm, non-root "vscode" user),
+# pinned by digest.
+FROM mcr.microsoft.com/devcontainers/python:1-3.12-bookworm@sha256:4c12f5b63120240d923320ddc16fb8a386d4a5e35236f3d0b6e5c2c170355041
+
+ARG UV_VERSION=0.14.0
+ARG NODE_VERSION=26.15.1
+ARG PROMPTFOO_VERSION=0.128.0
+ARG CLAUDE_CODE_VERSION=2.1.352
+
+# uv, the Python package installer the labs use.
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /usr/local/bin/
+
+# Node.js (for promptfoo, MCP tools and other JavaScript tooling).
+RUN arch="$(dpkg --print-architecture)"; \
+    case "$arch" in amd64) node_arch=x64 ;; arm64) node_arch=arm64 ;; *) echo "unsupported: $arch"; exit 1 ;; esac; \
+    curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" \
+      | tar -xJ -C /usr/local --strip-components=1 --exclude CHANGELOG.md --exclude LICENSE --exclude README.md \
+    && node --version && npm --version
+
+# promptfoo (testing LLM apps against attack and regression suites).
+RUN npm install -g "promptfoo@${PROMPTFOO_VERSION}" && npm cache clean --force
+
+# Python packages, installed from the lock file with checksums.
+COPY requirements.lock /tmp/requirements.lock
+RUN uv pip install --system --no-cache --require-hashes -r /tmp/requirements.lock && rm /tmp/requirements.lock
+
+USER vscode
+
+# Claude Code, a pinned version, with auto-update off.
+RUN curl -fsSL https://claude.ai/install.sh | bash -s "${CLAUDE_CODE_VERSION}"
+ENV PATH="/home/vscode/.local/bin:${PATH}" \
+    DISABLE_AUTOUPDATER=1 \
+    CLAUDE_CONFIG_DIR=/home/vscode/.claude \
+    OLLAMA_HOST=http://host.docker.internal:11434
+
+# Course helper commands: course-setup-claude, course-check, course-claude-usage.
+COPY --chown=vscode:vscode --chmod=755 bin/ /home/vscode/.local/bin/
+
+WORKDIR /workspaces
+
+LABEL org.opencontainers.image.title="gw-ai-app-sec-lab" \
+      org.opencontainers.image.description="Lab container for CSCI 4907/6907 AI Applications Security at GW" \
+      org.opencontainers.image.source="https://github.com/gw-ai-app-security/gw-ai-app-sec-lab"
