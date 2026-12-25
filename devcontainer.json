@@ -30,6 +30,9 @@
         // Built-in VS Code AI (Copilot chat and inline suggestions) is off in the container,
         // so AI help comes from Claude Code through the course gateway.
         "chat.disableAIFeatures": true,
+        // Save files and notebooks automatically, a second after each change.
+        "files.autoSave": "afterDelay",
+        "files.autoSaveDelay": 1000,
         "claudeCode.environmentVariables": [
           { "name": "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS", "value": "1" }
         ]
