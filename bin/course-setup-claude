@@ -51,6 +51,8 @@ env.update({
 # Sonnet, and opusplan (Opus only while planning, then Sonnet) for larger project work,
 # but not Opus on its own; hide models the gateway doesn't have (Fable); medium effort;
 # no Ultracode (it runs multi-agent workflows that use up the usage limit fast).
+# Keep Claude Code's session logs for the whole term (its default deletes them after 30
+# days); lab submissions include them.
 # Each lab folder also sets its own default in .claude/settings.json.
 settings.update({
     "model": "haiku",
@@ -58,6 +60,7 @@ settings.update({
     "enforceAvailableModels": True,
     "effortLevel": "medium",
     "disableWorkflows": True,
+    "cleanupPeriodDays": 180,
 })
 with open(path, "w") as f:
     json.dump(settings, f, indent=2)
