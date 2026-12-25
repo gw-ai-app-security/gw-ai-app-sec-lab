@@ -23,6 +23,9 @@
         // the Debian system Python (/usr/bin/python3) is hidden from the kernel picker.
         "python.defaultInterpreterPath": "/usr/local/bin/python3",
         "jupyter.kernels.excludePythonEnvironments": ["/usr/bin/python3", "/bin/python3"],
+        // Built-in VS Code AI (Copilot chat and inline suggestions) is off in the container,
+        // so AI help comes from Claude Code through the course gateway.
+        "chat.disableAIFeatures": true,
         "claudeCode.environmentVariables": [
           { "name": "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS", "value": "1" }
         ]
