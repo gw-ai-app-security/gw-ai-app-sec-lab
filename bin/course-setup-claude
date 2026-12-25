@@ -42,10 +42,10 @@ env.update({
     "ANTHROPIC_API_KEY": course,
     # One header per line.
     "ANTHROPIC_CUSTOM_HEADERS": f"x-api-key: {course}\nx-student-key: {student}",
-    # The gateway's names for the three course models.
-    "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5.5",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5.5",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-5.5",
+    # The gateway's names for the three course models (dashes, not dots: the dotted form gets a 400).
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-5",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-5-5",
 })
 with open(path, "w") as f:
     json.dump(settings, f, indent=2)
