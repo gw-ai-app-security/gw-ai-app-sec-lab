@@ -47,6 +47,16 @@ env.update({
     "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-5-5",
 })
+# Course defaults for the model picker (tested in the VS Code extension, 2026-12-24):
+# start on Sonnet, offer only the gateway's three models (hides Fable), medium effort,
+# and no Ultracode (it runs multi-agent workflows that use up the usage limit fast).
+settings.update({
+    "model": "sonnet",
+    "availableModels": ["sonnet", "haiku", "opus"],
+    "enforceAvailableModels": True,
+    "effortLevel": "medium",
+    "disableWorkflows": True,
+})
 with open(path, "w") as f:
     json.dump(settings, f, indent=2)
 PY
