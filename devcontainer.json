@@ -10,12 +10,19 @@
     "source=gw-ai-app-sec-claude,target=/home/vscode/.claude,type=volume"
   ],
   "containerEnv": {
-    "OLLAMA_HOST": "http://host.docker.internal:11434"
+    "OLLAMA_HOST": "http://host.docker.internal:11434",
+    // The GW gateway rejects Claude Code's pre-release request fields (context_management).
+    "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"
   },
   "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.claude",
   "customizations": {
     "vscode": {
-      "extensions": ["ms-python.python", "ms-toolsai.jupyter", "anthropic.claude-code"]
+      "extensions": ["ms-python.python", "ms-toolsai.jupyter", "anthropic.claude-code"],
+      "settings": {
+        "claudeCode.environmentVariables": [
+          { "name": "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS", "value": "1" }
+        ]
+      }
     }
   }
 }
