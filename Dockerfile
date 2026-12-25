@@ -45,7 +45,7 @@ ENV PATH="/home/vscode/.local/bin:${PATH}" \
 # Course helper commands: course-setup-claude, course-check, course-claude-usage.
 COPY --chown=vscode:vscode --chmod=755 bin/ /home/vscode/.local/bin/
 
-WORKDIR /workspaces
+WORKDIR /home/vscode
 
 LABEL org.opencontainers.image.title="gw-ai-app-sec-lab" \
       org.opencontainers.image.description="Lab container for CSCI 4907/6907 AI Applications Security at GW" \

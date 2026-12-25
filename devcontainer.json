@@ -6,6 +6,10 @@
   "name": "CSCI 4907/6907 lab",
   "image": "ghcr.io/gw-ai-app-security/gw-ai-app-sec-lab:1.0",
   "remoteUser": "vscode",
+  // Mount the lab folder in the container user's home folder (/home/vscode/<folder>), not
+  // /workspaces, so the terminal's home and the lab are in the same place.
+  "workspaceMount": "source=${localWorkspaceFolder},target=/home/vscode/${localWorkspaceFolderBasename},type=bind",
+  "workspaceFolder": "/home/vscode/${localWorkspaceFolderBasename}",
   "mounts": [
     "source=gw-ai-app-sec-claude,target=/home/vscode/.claude,type=volume"
   ],
