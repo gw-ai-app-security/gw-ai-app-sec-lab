@@ -38,5 +38,5 @@ No keys, models, or course solutions are in this image.
   uv pip compile requirements.in --universal --python-version 3.12 --generate-hashes -o requirements.lock
   ```
 - **Change another version:** edit the `ARG` lines in the `Dockerfile`.
-- **Publish:** push a version tag (`git tag v1.1.0 && git push --tags`). GitHub Actions builds for Intel/AMD and Apple Silicon, runs a smoke test, and publishes `1.1.0`, `1.1`, `1`, and `latest` to ghcr.io. Pull requests and pushes to `main` only build and test.
-- Labs pin a minor version (`:1.0`), so a published change reaches students only when a lab's `devcontainer.json` names it.
+- **Publish:** push a version tag (`git tag v1.1.0 && git push --tags`). GitHub Actions builds for Intel/AMD and Apple Silicon, each on a native runner (no emulation), smoke-tests both, and publishes `1.1.0`, `1.1`, `1`, and `latest` to ghcr.io. Pull requests and pushes to `main` only build and test.
+- Labs pin a minor version (`:1.1`): a patch release (1.1.x) reaches students on their next pull or rebuild, while a new minor version reaches them only when a lab's `devcontainer.json` and launchers name it.
