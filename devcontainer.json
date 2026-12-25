@@ -4,7 +4,7 @@
   // student's own computer; the container reaches it through OLLAMA_HOST. Claude Code's
   // settings (gateway keys) live on the gw-ai-app-sec-claude volume, never in the lab folder.
   "name": "CSCI 4907/6907 lab",
-  "image": "ghcr.io/gw-ai-app-security/gw-ai-app-sec-lab:1.0",
+  "image": "ghcr.io/gw-ai-app-security/gw-ai-app-sec-lab:1.1",
   "remoteUser": "vscode",
   // Mount the lab folder in the container user's home folder (/home/vscode/<folder>), not
   // /workspaces, so the terminal's home and the lab are in the same place.

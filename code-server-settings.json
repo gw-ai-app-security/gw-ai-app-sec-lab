@@ -1,0 +1,12 @@
+{
+  "python.defaultInterpreterPath": "/usr/local/bin/python3",
+  "jupyter.kernels.excludePythonEnvironments": ["/usr/bin/python3", "/bin/python3"],
+  "chat.disableAIFeatures": true,
+  "files.autoSave": "afterDelay",
+  "files.autoSaveDelay": 1000,
+  "claudeCode.environmentVariables": [
+    { "name": "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS", "value": "1" }
+  ],
+  "workbench.startupEditor": "none",
+  "telemetry.telemetryLevel": "off"
+}

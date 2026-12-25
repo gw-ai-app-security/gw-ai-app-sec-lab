@@ -1,0 +1,17 @@
+#!/bin/bash
+# Start VS Code in the browser (code-server) on the current folder, for use from the
+# computer running the container. The lab launchers (open-vscode-web.*) start it for you.
+#
+#   course-vscode-web [folder]
+#
+# The password comes from $PASSWORD if set (the launchers set it), or a random one that is
+# printed below. Listens on port 8080 inside the container.
+FOLDER="${1:-$PWD}"
+if [ -z "$PASSWORD" ]; then
+  PASSWORD="$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom | head -c 24)"
+  echo "code-server password: $PASSWORD"
+fi
+export PASSWORD
+exec code-server --bind-addr 0.0.0.0:8080 --auth password \
+  --disable-telemetry --disable-update-check --disable-workspace-trust \
+  --app-name "AI Applications Security lab" "$FOLDER"
