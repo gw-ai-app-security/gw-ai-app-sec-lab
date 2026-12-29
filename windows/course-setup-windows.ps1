@@ -272,6 +272,31 @@ if ($code) {
     Ok 'Claude Code, Python and Jupyter extensions installed'
 } else { Warn 'VS Code not found. Install its extensions by hand: Claude Code, Python, Jupyter.' }
 
+# Tell VS Code where the course Python is, in your VS Code user settings on this computer:
+# it only looks for Python environments in a few known places, and gw-lab isn't one of them.
+# python.venvFolders makes it find gw-lab\venv; defaultInterpreterPath makes it the default.
+$vsSettings = Join-Path $env:APPDATA 'Code\User\settings.json'
+$vs = $null; $canEdit = $true
+if (Test-Path $vsSettings) {
+    $raw = Get-Content $vsSettings -Raw
+    if ($raw -and $raw.Trim()) { try { $vs = $raw | ConvertFrom-Json } catch { $canEdit = $false } }
+}
+if ($canEdit) {
+    if (-not $vs) { $vs = [pscustomobject]@{} }
+    $folders = @()
+    if ($vs.PSObject.Properties['python.venvFolders']) { $folders = @($vs.'python.venvFolders') }
+    if ($folders -notcontains 'gw-lab') { $folders += 'gw-lab' }
+    Set-Prop $vs 'python.venvFolders' $folders
+    Set-Prop $vs 'python.defaultInterpreterPath' $VenvPython
+    New-Item -ItemType Directory -Force -Path (Split-Path $vsSettings) | Out-Null
+    [IO.File]::WriteAllText($vsSettings, ($vs | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding $false))
+    Ok 'VS Code will find the course Python (python.venvFolders)'
+} else {
+    Warn "Couldn't edit your VS Code settings (they contain comments). Add these two lines in VS Code (Ctrl+Shift+P, Preferences: Open User Settings (JSON)):"
+    Write-Host "     `"python.venvFolders`": [`"gw-lab`"],"
+    Write-Host ("     `"python.defaultInterpreterPath`": `"" + ($VenvPython -replace '\\', '\\') + "`",")
+}
+
 # 6. The two course commands, for any later terminal: course-check and course-setup-claude.
 $self = Join-Path $Root 'course-setup-windows.ps1'
 if ($PSCommandPath -and ($PSCommandPath -ne $self)) { Copy-Item $PSCommandPath $self -Force }
