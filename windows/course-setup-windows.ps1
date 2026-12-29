@@ -147,6 +147,15 @@ function Invoke-Check {
 
     $h = Get-OllamaHost
     $ver = Get-Json "$h/api/version"
+    if (-not $ver) {
+        # Ollama doesn't restart by itself after a reboot or logout: start it if it's installed.
+        $ollamaExe = Find-Ollama
+        if ($ollamaExe) {
+            Write-Host "   Ollama isn't running; starting it..."
+            Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden
+            foreach ($i in 1..20) { $ver = Get-Json "$h/api/version"; if ($ver) { break }; Start-Sleep 1 }
+        }
+    }
     if ($ver) {
         Ok "Ollama $($ver.version) at $h"
         $tags = Get-Json "$h/api/tags"
@@ -157,7 +166,7 @@ function Invoke-Check {
             if ($m -and $m.size) { Ok ("Model loaded, {0:P0} on the GPU" -f ($m.size_vram / $m.size)) }
             else { Write-Host "   (the model isn't loaded right now; the first lab call loads it)" }
         } else { Warn "Model $LabModel not downloaded: ollama pull $LabModel" }
-    } else { Warn "Ollama not reachable at $h. Start the Ollama app (or run: ollama serve)." }
+    } else { Warn "Ollama not reachable at $h. Start the Ollama app (or run: ollama serve), or check OLLAMA_HOST." }
 
     $claude = Find-Exe 'claude' @((Join-Path $LocalBin 'claude.exe'))
     if ($claude) { Ok ("Claude Code " + ((& $claude --version 2>$null) -join ' ')) } else { Warn 'Claude Code not installed. Run the setup.' }
