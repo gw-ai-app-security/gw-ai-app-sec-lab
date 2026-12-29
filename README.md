@@ -33,7 +33,7 @@ No keys, models, or course solutions are in this image.
 
 ## Without the container (Windows, no admin)
 
-`windows/course-setup-windows.ps1` sets up the same environment directly on a Windows account, for computers where Docker and WSL2 aren't available (such as GW lab computers): Python 3.12 with this image's `requirements.lock`, Ollama, Claude Code at the image's version, the VS Code extensions, and the gateway keys. It also installs `course-check` and `course-setup-claude` as commands. Keep its version numbers in step with the Dockerfile when the image changes.
+`windows/course-setup-windows.ps1` sets up the same environment directly on a Windows account, for computers where Docker and WSL2 aren't available (such as GW lab computers): Python 3.12 with this image's `requirements.lock`, Ollama, Claude Code at the image's version, a portable course VS Code (`gw-lab\vscode`, with its own settings: Copilot and built-in AI off, autosave, the course Python; the student's own VS Code is untouched), the extensions, a desktop shortcut, and the gateway keys. It also installs `course-check`, `course-setup-claude` and `course-code` as commands. Keep its version numbers in step with the Dockerfile when the image changes.
 
 ## Maintaining it
 

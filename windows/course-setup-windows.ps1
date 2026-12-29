@@ -8,8 +8,10 @@
     - Python 3.12 with the same pinned packages as the course container (via uv);
     - Ollama (if missing) and the lab model, qwen3:4b-instruct;
     - Claude Code (the container's pinned version) and Git, which Claude Code needs on Windows;
-    - the VS Code extensions the labs use (Claude Code, Python, Jupyter);
-    - a current VS Code for your account, if the computer's own is too old;
+    - a course copy of VS Code (portable, in gw-lab\vscode) with the extensions the labs use
+      (Claude Code, Python, Jupyter) and the course settings (Copilot and VS Code's built-in AI
+      features off, autosave on, the course Python). Your own VS Code, if you have one, is not
+      changed, and a desktop shortcut opens the course copy;
     - three commands for later: course-check, course-setup-claude and course-code.
   Then it asks for your GW AI gateway keys, as course-setup-claude does in the container.
 
@@ -41,10 +43,6 @@ $UvVersion     = '0.14.0'
 $ClaudeVersion = '2.1.352'
 $ExtClaude     = '2.1.358'
 $LabModel      = 'qwen3:4b-instruct'
-# Oldest VS Code the course's extensions are expected to work with. An older system-wide
-# VS Code (lab computers had 1.102 in Dec 2026) is left alone, and a current per-user copy
-# is installed next to it. Raise this when the pinned extensions need a newer VS Code.
-$MinVSCode     = [version]'1.140'
 $GatewayUrl    = 'https://api.aigateway.it.gwu.edu'
 
 $UserHome   = $env:USERPROFILE
@@ -92,22 +90,14 @@ function Find-Ollama {
     return Find-Exe 'ollama' @((Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'))
 }
 
-# VS Code: the per-user copy (installed by this script if needed) comes first, then any
-# system-wide copy. Returns the path to its command-line tool, code.cmd.
-$UserCode = Join-Path $env:LOCALAPPDATA 'Programs\Microsoft VS Code\bin\code.cmd'
-function Get-CodeVersion($Code) {
-    try { return [version]((& $Code --version 2>$null | Select-Object -First 1).Trim()) } catch { return $null }
-}
-function Find-Code {
-    $found = @($UserCode, "$env:ProgramFiles\Microsoft VS Code\bin\code.cmd", "${env:ProgramFiles(x86)}\Microsoft VS Code\bin\code.cmd") |
-             Where-Object { $_ -and (Test-Path $_) }
-    $cmd = Get-Command 'code' -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($cmd) { $found += $cmd.Source }
-    foreach ($c in ($found | Select-Object -Unique)) {
-        $v = Get-CodeVersion $c
-        if ($v -and $v -ge $MinVSCode) { return $c }
-    }
-    return $null
+# The course VS Code: a portable copy in gw-lab\vscode. Its "data" folder holds its own
+# settings and extensions, so it never touches (and isn't changed by) any other VS Code here.
+$CodeDir      = Join-Path $Root 'vscode'
+$CodeCmd      = Join-Path $CodeDir 'bin\code.cmd'
+$CodeExe      = Join-Path $CodeDir 'Code.exe'
+$CodeSettings = Join-Path $CodeDir 'data\user-data\User\settings.json'
+function Get-CodeVersion {
+    try { return [version]((& $CodeCmd --version 2>$null | Select-Object -First 1).Trim()) } catch { return $null }
 }
 $CourseExtensions = @('ms-python.python', 'ms-toolsai.jupyter', 'anthropic.claude-code')
 
@@ -192,13 +182,15 @@ function Invoke-Check {
         } else { Warn "Model $LabModel not downloaded: ollama pull $LabModel" }
     } else { Warn "Ollama not reachable at $h. Start the Ollama app (or run: ollama serve), or check OLLAMA_HOST." }
 
-    $code = Find-Code
-    if ($code) {
-        $have = @(& $code --list-extensions 2>$null)
+    if (Test-Path $CodeCmd) {
+        $have = @(& $CodeCmd --list-extensions 2>$null)
         $missing = $CourseExtensions | Where-Object { $have -notcontains $_ }
-        if ($missing) { Warn ("VS Code $(Get-CodeVersion $code) is missing extensions: " + ($missing -join ', ')) }
-        else { Ok "VS Code $(Get-CodeVersion $code) with the course extensions (open it with: course-code .)" }
-    } else { Warn "No VS Code $MinVSCode or newer. Run the setup to install a current one for your account." }
+        if ($missing) { Warn ("Course VS Code $(Get-CodeVersion) is missing extensions: " + ($missing -join ', ') + '. Run the setup again.') }
+        else { Ok "Course VS Code $(Get-CodeVersion) with the course extensions (desktop shortcut, or: course-code .)" }
+        $cs = $null; try { $cs = Get-Content $CodeSettings -Raw | ConvertFrom-Json } catch { }
+        if ($cs -and $cs.'chat.disableAIFeatures') { Ok 'Copilot and built-in AI features off in the course VS Code' }
+        else { Warn 'Course VS Code settings missing or changed. Run the setup again.' }
+    } else { Warn 'Course VS Code not installed. Run the setup.' }
 
     $claude = Find-Exe 'claude' @((Join-Path $LocalBin 'claude.exe'))
     if ($claude) { Ok ("Claude Code " + ((& $claude --version 2>$null) -join ' ')) } else { Warn 'Claude Code not installed. Run the setup.' }
@@ -301,68 +293,57 @@ Set-UserEnv 'DISABLE_AUTOUPDATER' '1'
 Set-UserEnv 'CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS' '1'
 Ok 'Claude Code installed'
 
-# 5. VS Code: a current one (per-user if the computer's is too old) and its extensions.
-Say 'VS Code and its extensions'
-$code = Find-Code
-if (-not $code) {
-    $old = Find-Exe 'code' @("$env:ProgramFiles\Microsoft VS Code\bin\code.cmd")
-    if ($old) { Write-Host "   This computer's VS Code is $(Get-CodeVersion $old), older than $MinVSCode." }
-    Write-Host '   Installing a current VS Code for your account only (no admin needed)...'
-    $vsSetup = Join-Path $env:TEMP 'VSCodeUserSetup-x64.exe'
-    Invoke-WebRequest -Uri 'https://update.code.visualstudio.com/latest/win32-x64-user/stable' -OutFile $vsSetup -UseBasicParsing
-    Start-Process -FilePath $vsSetup -ArgumentList '/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES', '/MERGETASKS=!runcode' -Wait
-    $code = Find-Code
-    if (-not $code) { throw 'Installing VS Code failed. Install the "User Installer, x64" from https://code.visualstudio.com/Download and run this again.' }
+# 5. The course VS Code: portable, current, with the course extensions and settings.
+Say 'Course VS Code (separate from any VS Code you already use)'
+if (-not (Test-Path $CodeExe)) {
+    Write-Host '   Downloading VS Code (portable zip, about 150 MB)...'
+    $zip = Join-Path $env:TEMP 'VSCode-win32-x64.zip'
+    Invoke-WebRequest -Uri 'https://update.code.visualstudio.com/latest/win32-x64-archive/stable' -OutFile $zip -UseBasicParsing
+    New-Item -ItemType Directory -Force -Path $CodeDir | Out-Null
+    # Windows' own tar unpacks this zip much faster than Expand-Archive.
+    $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (Test-Path $tar) { & $tar -xf $zip -C $CodeDir } else { Expand-Archive -Path $zip -DestinationPath $CodeDir -Force }
+    Remove-Item $zip -ErrorAction SilentlyContinue
+    if (-not (Test-Path $CodeExe)) { throw "Unpacking VS Code failed. Delete $CodeDir and run this again." }
 }
-Ok "VS Code $(Get-CodeVersion $code): $code"
+# The data folder turns on portable mode: settings and extensions live inside gw-lab\vscode.
+New-Item -ItemType Directory -Force -Path (Split-Path $CodeSettings) | Out-Null
+Ok "Course VS Code $(Get-CodeVersion): $CodeDir"
+
+# Its settings, owned by this script (rerunning it puts them back if changed).
+$cs = $null
+if (Test-Path $CodeSettings) { try { $cs = Get-Content $CodeSettings -Raw | ConvertFrom-Json } catch { $cs = $null } }
+if (-not $cs) { $cs = [pscustomobject]@{} }
+Set-Prop $cs 'chat.disableAIFeatures' $true            # Copilot and VS Code's built-in AI off: labs use Claude Code
+Set-Prop $cs 'extensions.ignoreRecommendations' $true  # no prompts to install Copilot or other extensions
+Set-Prop $cs 'files.autoSave' 'afterDelay'
+Set-Prop $cs 'files.autoSaveDelay' 1000
+Set-Prop $cs 'python.venvFolders' @('gw-lab')          # find the course Python...
+Set-Prop $cs 'python.defaultInterpreterPath' $VenvPython   # ...and use it by default
+Set-Prop $cs 'claudeCode.environmentVariables' @([pscustomobject]@{ name = 'CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS'; value = '1' })
+[IO.File]::WriteAllText($CodeSettings, ($cs | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding $false))
+Ok 'Settings: Copilot and built-in AI off, autosave on, course Python'
+
 $failed = @()
 foreach ($ext in $CourseExtensions) {
     $id = if ($ext -eq 'anthropic.claude-code') { "$ext@$ExtClaude" } else { $ext }
-    $out = & $code --install-extension $id --force 2>&1
-    if ($LASTEXITCODE -and $ext -eq 'anthropic.claude-code') { $out = & $code --install-extension $ext --force 2>&1 }   # pinned version unavailable: take the latest
+    $out = & $CodeCmd --install-extension $id --force 2>&1
+    if ($LASTEXITCODE -and $ext -eq 'anthropic.claude-code') { $out = & $CodeCmd --install-extension $ext --force 2>&1 }   # pinned version unavailable: take the latest
     if ($LASTEXITCODE) { $failed += $ext; Write-Host ($out | Out-String).Trim() }
 }
-if ($failed) { Warn ("These extensions didn't install: " + ($failed -join ', ') + ". Install them in VS Code's Extensions view (Ctrl+Shift+X).") }
+if ($failed) { Warn ("These extensions didn't install: " + ($failed -join ', ') + ". Install them in the course VS Code's Extensions view (Ctrl+Shift+X).") }
 else { Ok 'Extensions: Python, Jupyter, Claude Code' }
-# A command that always opens this VS Code (the Start menu may also show an older copy):
-#   course-code .     opens the current folder
-Set-Content -Path (Join-Path $Bin 'course-code.cmd') -Value "@`"$code`" %*" -Encoding ASCII
-# ...and a desktop shortcut to it, named for the course so it can't be confused with an older copy.
-$codeExe = Join-Path (Split-Path (Split-Path $code)) 'Code.exe'
-if (Test-Path $codeExe) {
-    $desktop = [Environment]::GetFolderPath('Desktop')   # follows OneDrive if the desktop is redirected
-    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'VS Code (AI Applications Security).lnk'))
-    $lnk.TargetPath = $codeExe
-    $lnk.WorkingDirectory = $UserHome
-    $lnk.Description = 'VS Code for the AI Applications Security labs'
-    $lnk.Save()
-    Ok 'Desktop shortcut: VS Code (AI Applications Security)'
-}
 
-# Tell VS Code where the course Python is, in your VS Code user settings on this computer:
-# it only looks for Python environments in a few known places, and gw-lab isn't one of them.
-# python.venvFolders makes it find gw-lab\venv; defaultInterpreterPath makes it the default.
-$vsSettings = Join-Path $env:APPDATA 'Code\User\settings.json'
-$vs = $null; $canEdit = $true
-if (Test-Path $vsSettings) {
-    $raw = Get-Content $vsSettings -Raw
-    if ($raw -and $raw.Trim()) { try { $vs = $raw | ConvertFrom-Json } catch { $canEdit = $false } }
-}
-if ($canEdit) {
-    if (-not $vs) { $vs = [pscustomobject]@{} }
-    $folders = @()
-    if ($vs.PSObject.Properties['python.venvFolders']) { $folders = @($vs.'python.venvFolders') }
-    if ($folders -notcontains 'gw-lab') { $folders += 'gw-lab' }
-    Set-Prop $vs 'python.venvFolders' $folders
-    Set-Prop $vs 'python.defaultInterpreterPath' $VenvPython
-    New-Item -ItemType Directory -Force -Path (Split-Path $vsSettings) | Out-Null
-    [IO.File]::WriteAllText($vsSettings, ($vs | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding $false))
-    Ok 'VS Code will find the course Python (python.venvFolders)'
-} else {
-    Warn "Couldn't edit your VS Code settings (comments or a stray comma). In VS Code: Ctrl+Shift+P, Preferences: Open User Settings (JSON), and add these two lines inside the braces (no comma after the last line in the file):"
-    Write-Host "     `"python.venvFolders`": [`"gw-lab`"],"
-    Write-Host ("     `"python.defaultInterpreterPath`": `"" + ($VenvPython -replace '\\', '\\') + "`",")
-}
+# A command that opens the course VS Code (course-code . opens the current folder)...
+Set-Content -Path (Join-Path $Bin 'course-code.cmd') -Value "@`"$CodeCmd`" %*" -Encoding ASCII
+# ...and a desktop shortcut, named for the course so it can't be confused with another VS Code.
+$desktop = [Environment]::GetFolderPath('Desktop')   # follows OneDrive if the desktop is redirected
+$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'VS Code (AI Applications Security).lnk'))
+$lnk.TargetPath = $CodeExe
+$lnk.WorkingDirectory = $UserHome
+$lnk.Description = 'VS Code for the AI Applications Security labs'
+$lnk.Save()
+Ok 'Desktop shortcut: VS Code (AI Applications Security)'
 
 # 6. The two course commands, for any later terminal: course-check and course-setup-claude.
 $self = Join-Path $Root 'course-setup-windows.ps1'
@@ -381,6 +362,7 @@ if (Test-Path $settingsPath) { try { $hasKeys = [bool]((Get-Content $settingsPat
 if (-not $hasKeys) { Set-GatewayKeys } else { Ok 'Gateway keys already set (change them with: course-setup-claude)' }
 
 Invoke-Check
-Write-Host "`nDone. Close and reopen VS Code (and any terminals) so they see the new settings." -ForegroundColor Cyan
-Write-Host 'Then open VS Code from the desktop shortcut "VS Code (AI Applications Security)" (or type: course-code)'
+Write-Host "`nDone. Close and reopen any terminals so they see the new settings." -ForegroundColor Cyan
+Write-Host 'For labs, open VS Code from the desktop shortcut "VS Code (AI Applications Security)" (or type: course-code).'
+Write-Host 'It is separate from any other VS Code on this computer, which keeps its own settings.'
 Write-Host 'Open a lab folder (File > Open Folder), open its notebook, and pick the kernel "Python 3 (course)".'
