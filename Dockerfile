@@ -48,6 +48,9 @@ RUN arch="$(dpkg --print-architecture)"; \
     && ln -s /usr/local/lib/code-server/bin/code-server /usr/local/bin/code-server \
     && code-server --version
 
+# JupyterLab: autosave every 10 seconds (its default is 2 minutes).
+COPY jupyterlab-overrides.json /usr/local/share/jupyter/lab/settings/overrides.json
+
 USER vscode
 
 # code-server's extensions and settings (the same settings as the labs' .devcontainer).
