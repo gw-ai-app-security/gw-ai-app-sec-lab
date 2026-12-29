@@ -19,8 +19,11 @@ mkdir -p "$CONFIG_DIR"
 
 read -r -p "Gateway URL [$DEFAULT_URL]: " base_url
 base_url="${base_url:-$DEFAULT_URL}"
-read -r -s -p "Course key (shared; not shown as you type): " course_key; echo
-read -r -s -p "Your student key (yours only; not shown): " student_key; echo
+# Keys are shown as typed or pasted, so students can check them before saving.
+read -r -p "Course key (shared by the class): " course_key
+read -r -p "Your student key (yours only; never share it): " student_key
+course_key="$(printf '%s' "$course_key" | tr -d '[:space:]')"
+student_key="$(printf '%s' "$student_key" | tr -d '[:space:]')"
 [[ -n "$course_key" && -n "$student_key" ]] || { echo "Both keys are required."; exit 1; }
 
 # Merge into any existing settings, so other settings are kept. The keys reach Python
