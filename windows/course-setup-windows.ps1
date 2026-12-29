@@ -327,6 +327,17 @@ else { Ok 'Extensions: Python, Jupyter, Claude Code' }
 # A command that always opens this VS Code (the Start menu may also show an older copy):
 #   course-code .     opens the current folder
 Set-Content -Path (Join-Path $Bin 'course-code.cmd') -Value "@`"$code`" %*" -Encoding ASCII
+# ...and a desktop shortcut to it, named for the course so it can't be confused with an older copy.
+$codeExe = Join-Path (Split-Path (Split-Path $code)) 'Code.exe'
+if (Test-Path $codeExe) {
+    $desktop = [Environment]::GetFolderPath('Desktop')   # follows OneDrive if the desktop is redirected
+    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'VS Code (AI Applications Security).lnk'))
+    $lnk.TargetPath = $codeExe
+    $lnk.WorkingDirectory = $UserHome
+    $lnk.Description = 'VS Code for the AI Applications Security labs'
+    $lnk.Save()
+    Ok 'Desktop shortcut: VS Code (AI Applications Security)'
+}
 
 # Tell VS Code where the course Python is, in your VS Code user settings on this computer:
 # it only looks for Python environments in a few known places, and gw-lab isn't one of them.
@@ -371,5 +382,5 @@ if (-not $hasKeys) { Set-GatewayKeys } else { Ok 'Gateway keys already set (chan
 
 Invoke-Check
 Write-Host "`nDone. Close and reopen VS Code (and any terminals) so they see the new settings." -ForegroundColor Cyan
-Write-Host 'Then open VS Code with:  course-code   (or from the Start menu; if there are two, use the newer one)'
+Write-Host 'Then open VS Code from the desktop shortcut "VS Code (AI Applications Security)" (or type: course-code)'
 Write-Host 'Open a lab folder (File > Open Folder), open its notebook, and pick the kernel "Python 3 (course)".'
